@@ -100,6 +100,11 @@ interface DocumentArchive {
   ligne?: number | null
 }
 
+const BANQUES_VISA = [
+  { value: 'ecobank', label: 'Ecobank' },
+  { value: 'uba',     label: 'UBA' },
+]
+
 interface Archive {
   id: number
   agence: number
@@ -117,6 +122,12 @@ interface Archive {
   types_requis: { value: string; label: string }[]
   created_at: string
   updated_at: string
+  banque_visa?: string              // NOUVEAU
+  banque_visa_display?: string  // NOUVEAU
+}
+
+function estVisa(p?: { nom: string } | null): boolean {
+  return !!p && normaliserProduit(p.nom) === 'visa'
 }
 
 // ─── Normalisation du nom de produit ────────────────────────────
@@ -304,7 +315,10 @@ function regrouperParProduitEtAgence(archives: Archive[]): ProduitGroupe[] {
       .sort((a, b) => a.agenceNom.localeCompare(b.agenceNom))
 
     agences.forEach(a => {
-      a.archives.sort((x, y) => y.date.localeCompare(x.date))
+      // a.archives.sort((x, y) => y.date.localeCompare(x.date))
+            a.archives.sort((x, y) =>
+        y.date.localeCompare(x.date) || (x.banque_visa ?? '').localeCompare(y.banque_visa ?? '')
+      )
     })
 
     const produitNom = agences[0]?.archives[0]?.produit_nom ?? ''
@@ -1063,7 +1077,8 @@ function DossierViewModal({
             Dossier — {archive.agence_nom} ({archive.agence_code})
           </Typography>
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-            {archive.produit_nom} · {new Date(archive.date).toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+            {/* {archive.produit_nom} · {new Date(archive.date).toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })} */}
+            {archive.produit_nom}{archive.banque_visa_display ? ` · ${archive.banque_visa_display}` : ''} · {new Date(archive.date).toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
           </Typography>
         </Box>
         <IconButton size="small" onClick={onClose}><CloseOutlined /></IconButton>
@@ -1696,7 +1711,7 @@ function ArchiveRow({
 
   return (
     <Card variant="outlined" sx={{ borderRadius: 2, mb: 1 }}>
-      <Box
+      {/* <Box
         onClick={() => setOpen(!open)}
         sx={{
           display: 'flex',
@@ -1713,7 +1728,39 @@ function ArchiveRow({
           {new Date(archive.date).toLocaleDateString('fr-FR', {
             weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
           })}
-        </Typography>
+        </Typography> */}
+        <Box
+  onClick={() => setOpen(!open)}
+  sx={{
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    p: '10px 16px',
+    cursor: 'pointer',
+    '&:hover': { bgcolor: 'action.hover' },
+    gap: 1,
+    flexWrap: 'wrap',
+  }}
+>
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+    <Typography sx={{ fontSize: 13, fontWeight: 500 }}>
+      {new Date(archive.date).toLocaleDateString('fr-FR', {
+        weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
+      })}
+    </Typography>
+
+    {archive.banque_visa && (
+      <Chip
+        label={archive.banque_visa_display || archive.banque_visa.toUpperCase()}
+        size="small"
+        variant="outlined"
+        color="primary"
+        sx={{ fontSize: 11, height: 22 }}
+      />
+    )}
+  </Box>
+
+  {/* ...le reste (statut, boutons dossier/couples/laboratoire/zip) ne change pas */}
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Chip
@@ -1943,6 +1990,137 @@ function ProduitAccordeon({
 
 // ─── Modal nouvelle archive ────────────────────────────────────
 
+// function NouvelleArchiveModal({
+//   open,
+//   agences,
+//   produits,
+//   onClose,
+//   onCreate,
+// }: {
+//   open:     boolean
+//   agences:  Agence[]
+//   produits: Produit[]
+//   onClose:  () => void
+//   onCreate: (data: { agence: number; produit: number; date: string }) => Promise<void>
+// }) {
+//   const [agenceId,  setAgenceId]  = useState<number | ''>('')
+//   const [produitId, setProduitId] = useState<number | ''>('')
+//   const [date,      setDate]      = useState('')
+//   const [loading,   setLoading]   = useState(false)
+//   const [error,     setError]     = useState('')
+
+//   const produitNom = normaliserProduit(produits.find(p => p.id === produitId)?.nom ?? '')
+
+//   const TYPES_PREVIEW: Record<string, string[]> = {
+//     moneygram:     ['Réconciliation','Arrêté de caisse (matin)','Arrêté de caisse (soir)','Journal de transaction','+ 1 bloc par client (reçu, bordereau, pièce d\'identité)'],
+//     ria:           ['Arrêté de caisse (matin)','Arrêté de caisse (soir)','Journal de transaction','+ 1 bloc par client (reçu, bordereau, pièce d\'identité)'],
+//     visa:          ['Arrêté (matin)','Arrêté (soir)','Fiche de réclamation','+ 1 bloc par souscription (fiche de souscription, pièce d\'identité)'],
+//     momo:          ['Arrêté de caisse (matin)','Arrêté de caisse (soir)'],
+//     airtel_money:  ['Arrêté (matin)','Arrêté (soir)'],
+//   }
+
+//   const handleSubmit = async () => {
+//     if (!agenceId || !produitId || !date) {
+//       setError('Veuillez remplir tous les champs.')
+//       return
+//     }
+//     setLoading(true)
+//     setError('')
+//     try {
+//       await onCreate({ agence: agenceId as number, produit: produitId as number, date })
+//       setAgenceId(''); setProduitId(''); setDate('')
+//       onClose()
+//     } catch (err: any) {
+//       const dataErr    = err?.response?.data
+//       const messageErr = typeof dataErr === 'string' ? dataErr : JSON.stringify(dataErr ?? {})
+
+//       if (err?.response?.status === 403 || messageErr.toLowerCase().includes('classeur') || messageErr.toLowerCase().includes('verrou')) {
+//         setError('Ce mois est clôturé (classeur verrouillé). Veuillez déverrouiller le classeur mensuel correspondant.')
+//       } else {
+//         setError('Erreur lors de la création. Veuillez réessayer.')
+//       }
+//     } finally {
+//       setLoading(false)
+//     }
+//   }
+
+//   return (
+//     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+//       <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+//         <Typography sx={{ fontSize: 16, fontWeight: 500 }}>Nouvelle archive</Typography>
+//         <IconButton size="small" onClick={onClose}><CloseOutlined /></IconButton>
+//       </DialogTitle>
+
+//       <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
+//         {error && <Alert severity="error">{error}</Alert>}
+
+//         <FormControl fullWidth size="small">
+//           <InputLabel>Agence</InputLabel>
+//           <Select
+//             value={agenceId}
+//             label="Agence"
+//             onChange={e => setAgenceId(e.target.value as number)}
+//           >
+//             {agences.map(a => (
+//               <MenuItem key={a.id} value={a.id}>{a.nom} ({a.code})</MenuItem>
+//             ))}
+//           </Select>
+//         </FormControl>
+
+//         <FormControl fullWidth size="small">
+//           <InputLabel>Produit</InputLabel>
+//           <Select
+//             value={produitId}
+//             label="Produit"
+//             onChange={e => setProduitId(e.target.value as number)}
+//           >
+//             {produits.filter(p => p.is_active).map(p => (
+//               <MenuItem key={p.id} value={p.id}>{p.nom_display}</MenuItem>
+//             ))}
+//           </Select>
+//         </FormControl>
+
+//         <DatePicker
+//           label="Date"
+//           value={strToDayjs(date)}
+//           onChange={(v) => setDate(dayjsToStr(v))}
+//           format="DD/MM/YYYY"
+//           slotProps={{ textField: { size: 'small', fullWidth: true } }}
+//         />
+
+//         {produitNom && TYPES_PREVIEW[produitNom] && (
+//           <Box>
+//             <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.75 }}>
+//               Documents requis pour ce produit
+//             </Typography>
+//             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+//               {TYPES_PREVIEW[produitNom].map(label => (
+//                 <Box key={label} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+//                   <RadioButtonUncheckedOutlined sx={{ fontSize: 14, color: 'text.disabled' }} />
+//                   <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{label}</Typography>
+//                 </Box>
+//               ))}
+//             </Box>
+//           </Box>
+//         )}
+//       </DialogContent>
+
+//       <DialogActions>
+//         <Button onClick={onClose} disabled={loading}>Annuler</Button>
+//         <Button
+//           variant="contained"
+//           onClick={handleSubmit}
+//           disabled={loading}
+//           startIcon={loading ? <CircularProgress size={14} color="inherit" /> : undefined}
+//         >
+//           Créer l'archive
+//         </Button>
+//       </DialogActions>
+//     </Dialog>
+//   )
+// }
+
+
 function NouvelleArchiveModal({
   open,
   agences,
@@ -1954,15 +2132,18 @@ function NouvelleArchiveModal({
   agences:  Agence[]
   produits: Produit[]
   onClose:  () => void
-  onCreate: (data: { agence: number; produit: number; date: string }) => Promise<void>
+  onCreate: (data: { agence: number; produit: number; date: string; banque_visa?: string }) => Promise<void>
 }) {
-  const [agenceId,  setAgenceId]  = useState<number | ''>('')
-  const [produitId, setProduitId] = useState<number | ''>('')
-  const [date,      setDate]      = useState('')
-  const [loading,   setLoading]   = useState(false)
-  const [error,     setError]     = useState('')
+  const [agenceId,   setAgenceId]   = useState<number | ''>('')
+  const [produitId,  setProduitId]  = useState<number | ''>('')
+  const [banqueVisa, setBanqueVisa] = useState('')
+  const [date,       setDate]       = useState('')
+  const [loading,    setLoading]    = useState(false)
+  const [error,      setError]      = useState('')
 
-  const produitNom = normaliserProduit(produits.find(p => p.id === produitId)?.nom ?? '')
+  const produitSelectionne = produits.find(p => p.id === produitId)
+  const produitNom   = normaliserProduit(produitSelectionne?.nom ?? '')
+  const banqueRequise = estVisa(produitSelectionne)
 
   const TYPES_PREVIEW: Record<string, string[]> = {
     moneygram:     ['Réconciliation','Arrêté de caisse (matin)','Arrêté de caisse (soir)','Journal de transaction','+ 1 bloc par client (reçu, bordereau, pièce d\'identité)'],
@@ -1972,16 +2153,29 @@ function NouvelleArchiveModal({
     airtel_money:  ['Arrêté (matin)','Arrêté (soir)'],
   }
 
+  const reinitialiser = () => {
+    setAgenceId(''); setProduitId(''); setBanqueVisa(''); setDate(''); setError('')
+  }
+
   const handleSubmit = async () => {
     if (!agenceId || !produitId || !date) {
       setError('Veuillez remplir tous les champs.')
       return
     }
+    if (banqueRequise && !banqueVisa) {
+      setError('Choisissez la banque (Ecobank ou UBA).')
+      return
+    }
     setLoading(true)
     setError('')
     try {
-      await onCreate({ agence: agenceId as number, produit: produitId as number, date })
-      setAgenceId(''); setProduitId(''); setDate('')
+      await onCreate({
+        agence:  agenceId as number,
+        produit: produitId as number,
+        date,
+        ...(banqueRequise ? { banque_visa: banqueVisa } : {}),
+      })
+      reinitialiser()
       onClose()
     } catch (err: any) {
       const dataErr    = err?.response?.data
@@ -1989,6 +2183,9 @@ function NouvelleArchiveModal({
 
       if (err?.response?.status === 403 || messageErr.toLowerCase().includes('classeur') || messageErr.toLowerCase().includes('verrou')) {
         setError('Ce mois est clôturé (classeur verrouillé). Veuillez déverrouiller le classeur mensuel correspondant.')
+      } else if (err?.response?.status === 400) {
+        // banque manquante, archive déjà existante pour cette banque, etc.
+        setError(`Création refusée : ${detailErreurApi(err)}`)
       } else {
         setError('Erreur lors de la création. Veuillez réessayer.')
       }
@@ -2009,11 +2206,7 @@ function NouvelleArchiveModal({
 
         <FormControl fullWidth size="small">
           <InputLabel>Agence</InputLabel>
-          <Select
-            value={agenceId}
-            label="Agence"
-            onChange={e => setAgenceId(e.target.value as number)}
-          >
+          <Select value={agenceId} label="Agence" onChange={e => setAgenceId(e.target.value as number)}>
             {agences.map(a => (
               <MenuItem key={a.id} value={a.id}>{a.nom} ({a.code})</MenuItem>
             ))}
@@ -2025,13 +2218,25 @@ function NouvelleArchiveModal({
           <Select
             value={produitId}
             label="Produit"
-            onChange={e => setProduitId(e.target.value as number)}
+            onChange={e => { setProduitId(e.target.value as number); setBanqueVisa('') }}
           >
             {produits.filter(p => p.is_active).map(p => (
               <MenuItem key={p.id} value={p.id}>{p.nom_display}</MenuItem>
             ))}
           </Select>
         </FormControl>
+
+        {/* NOUVEAU : banque, uniquement pour VISA */}
+        {banqueRequise && (
+          <FormControl fullWidth size="small" required>
+            <InputLabel>Banque</InputLabel>
+            <Select value={banqueVisa} label="Banque" onChange={e => setBanqueVisa(e.target.value)}>
+              {BANQUES_VISA.map(b => (
+                <MenuItem key={b.value} value={b.value}>{b.label}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )}
 
         <DatePicker
           label="Date"
@@ -2094,8 +2299,10 @@ function LaboratoireComparaisonModal({
   agences:    Agence[]
   produits:   Produit[]
   onClose:    () => void
-  onComparer: (params: { agence_id: number; produit_id: number; date1: string; date2: string }) =>
-                Promise<{ date1: ComparaisonResult | null; date2: ComparaisonResult | null }>
+  // onComparer: (params: { agence_id: number; produit_id: number; date1: string; date2: string }) =>
+  //               Promise<{ date1: ComparaisonResult | null; date2: ComparaisonResult | null }>
+  onComparer: (params: { agence_id: number; produit_id: number; date1: string; date2: string; banque_visa?: string }) =>
+  Promise<{ date1: ComparaisonResult | null; date2: ComparaisonResult | null }>
   onRemplace: (archiveId: number, docId: number, file: File) => Promise<void>
 }) {
   const [agenceId,  setAgenceId]  = useState<number | ''>('')
@@ -2107,33 +2314,65 @@ function LaboratoireComparaisonModal({
   const [resultat,  setResultat]  = useState<{ date1: ComparaisonResult | null; date2: ComparaisonResult | null } | null>(null)
   const [remplacant, setRemplacant] = useState<string | null>(null)
 
+  // const reset = () => {
+  //   setAgenceId(''); setProduitId(''); setDate1(''); setDate2('')
+  //   setResultat(null); setError('')
+  // }
+  const [banqueVisa, setBanqueVisa] = useState('')
+  const banqueRequise = estVisa(produits.find(p => p.id === produitId))
+
   const reset = () => {
-    setAgenceId(''); setProduitId(''); setDate1(''); setDate2('')
+    setAgenceId(''); setProduitId(''); setBanqueVisa(''); setDate1(''); setDate2('')
     setResultat(null); setError('')
   }
 
+const handleComparer = async () => {
+  if (!agenceId || !produitId || !date1 || !date2) {
+    setError('Agence, produit et les deux dates sont obligatoires.')
+    return
+  }
+  if (banqueRequise && !banqueVisa) {
+    setError('Choisissez la banque (Ecobank ou UBA).')
+    return
+  }
+  setLoading(true); setError('')
+  try {
+    const res = await onComparer({
+      agence_id: agenceId as number,
+      produit_id: produitId as number,
+      date1, date2,
+      ...(banqueRequise ? { banque_visa: banqueVisa } : {}),
+    })
+    setResultat(res)
+  } catch {
+    setError('Erreur lors de la comparaison.')
+  } finally {
+    setLoading(false)
+  }
+}
+
   const handleFermer = () => { reset(); onClose() }
 
-  const handleComparer = async () => {
-    if (!agenceId || !produitId || !date1 || !date2) {
-      setError('Agence, produit et les deux dates sont obligatoires.')
-      return
-    }
-    setLoading(true)
-    setError('')
-    try {
-      const res = await onComparer({
-        agence_id: agenceId as number,
-        produit_id: produitId as number,
-        date1, date2,
-      })
-      setResultat(res)
-    } catch {
-      setError('Erreur lors de la comparaison.')
-    } finally {
-      setLoading(false)
-    }
-  }
+  // const handleComparer = async () => {
+  //   if (!agenceId || !produitId || !date1 || !date2) {
+  //     setError('Agence, produit et les deux dates sont obligatoires.')
+  //     return
+  //   }
+  //   setLoading(true)
+  //   setError('')
+  //   try {
+  //     const res = await onComparer({
+  //       agence_id: agenceId as number,
+  //       produit_id: produitId as number,
+  //       date1, date2,
+  //     })
+  //     setResultat(res)
+  //   } catch {
+  //     setError('Erreur lors de la comparaison.')
+  //   } finally {
+  //     setLoading(false)
+  //   }
+  // }
 
   const handleRemplace = async (
     archiveId: number | undefined,
@@ -2203,7 +2442,7 @@ function LaboratoireComparaisonModal({
       <DialogContent dividers>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-        <Grid container spacing={1.5} sx={{ mb: resultat ? 3 : 0 }}>
+        {/* <Grid container spacing={1.5} sx={{ mb: resultat ? 3 : 0 }}>
           <Grid size={{ xs: 12, sm: 6 }}>
             <FormControl fullWidth size="small">
               <InputLabel>Agence</InputLabel>
@@ -2238,7 +2477,62 @@ function LaboratoireComparaisonModal({
               slotProps={{ textField: { size: 'small', fullWidth: true } }}
             />
           </Grid>
-        </Grid>
+        </Grid> */}
+        <Grid container spacing={1.5} sx={{ mb: resultat ? 3 : 0 }}>
+  <Grid size={{ xs: 12, sm: 6 }}>
+    <FormControl fullWidth size="small">
+      <InputLabel>Agence</InputLabel>
+      <Select value={agenceId} label="Agence" onChange={e => setAgenceId(e.target.value as number)}>
+        {agences.map(a => <MenuItem key={a.id} value={a.id}>{a.nom} ({a.code})</MenuItem>)}
+      </Select>
+    </FormControl>
+  </Grid>
+
+  <Grid size={{ xs: 12, sm: 6 }}>
+    <FormControl fullWidth size="small">
+      <InputLabel>Produit</InputLabel>
+      {/* CHANGÉ : remise à zéro de la banque au changement de produit */}
+      <Select
+        value={produitId}
+        label="Produit"
+        onChange={e => { setProduitId(e.target.value as number); setBanqueVisa('') }}
+      >
+        {produits.map(p => <MenuItem key={p.id} value={p.id}>{p.nom_display}</MenuItem>)}
+      </Select>
+    </FormControl>
+  </Grid>
+
+  {/* NOUVEAU : banque, uniquement pour VISA */}
+  {banqueRequise && (
+    <Grid size={{ xs: 12 }}>
+      <FormControl fullWidth size="small" required>
+        <InputLabel>Banque</InputLabel>
+        <Select value={banqueVisa} label="Banque" onChange={e => setBanqueVisa(e.target.value)}>
+          {BANQUES_VISA.map(b => <MenuItem key={b.value} value={b.value}>{b.label}</MenuItem>)}
+        </Select>
+      </FormControl>
+    </Grid>
+  )}
+
+  <Grid size={{ xs: 6 }}>
+    <DatePicker
+      label="Date 1"
+      value={strToDayjs(date1)}
+      onChange={(v) => setDate1(dayjsToStr(v))}
+      format="DD/MM/YYYY"
+      slotProps={{ textField: { size: 'small', fullWidth: true } }}
+    />
+  </Grid>
+  <Grid size={{ xs: 6 }}>
+    <DatePicker
+      label="Date 2"
+      value={strToDayjs(date2)}
+      onChange={(v) => setDate2(dayjsToStr(v))}
+      format="DD/MM/YYYY"
+      slotProps={{ textField: { size: 'small', fullWidth: true } }}
+    />
+  </Grid>
+</Grid>
 
         {resultat && (
           <Box sx={{ display: 'flex', gap: 3, flexDirection: { xs: 'column', sm: 'row' } }}>
@@ -2371,10 +2665,15 @@ function MouvementsAgencesContent() {
     [archivesFiltrees]
   )
 
-  const handleCreate = async (data: { agence: number; produit: number; date: string }) => {
-    const res = await archiveAgenceAPI.creer(data)
-    setArchives(prev => [res.data, ...prev])
-  }
+  // const handleCreate = async (data: { agence: number; produit: number; date: string }) => {
+  //   const res = await archiveAgenceAPI.creer(data)
+  //   setArchives(prev => [res.data, ...prev])
+  // }
+
+  const handleCreate = async (data: { agence: number; produit: number; date: string; banque_visa?: string }) => {
+  const res = await archiveAgenceAPI.creer(data)
+  setArchives(prev => [res.data, ...prev])
+}
 
   // ── Téléverser un document unique (jour) ─────────────────────
   // Si un document de ce type existe déjà (bouton « Remplacer »), on passe
@@ -2555,11 +2854,15 @@ function MouvementsAgencesContent() {
     }
   }
 
-  const handleComparer = async (params: { agence_id: number; produit_id: number; date1: string; date2: string }) => {
-    const res = await archiveAgenceAPI.comparer(params)
-    return res.data
-  }
+  // const handleComparer = async (params: { agence_id: number; produit_id: number; date1: string; date2: string }) => {
+  //   const res = await archiveAgenceAPI.comparer(params)
+  //   return res.data
+  // }
 
+  const handleComparer = async (params: { agence_id: number; produit_id: number; date1: string; date2: string; banque_visa?: string }) => {
+  const res = await archiveAgenceAPI.comparer(params)
+  return res.data
+}
   // ── Render ─────────────────────────────────────────────────
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="fr">

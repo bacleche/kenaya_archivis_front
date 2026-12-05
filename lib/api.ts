@@ -240,15 +240,20 @@ export const archiveAgenceAPI = {
     api.post(`/archives/${id}/documents/`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
-  creer: (data: { agence: number; produit: number; date: string }) =>
-    api.post('/archives/', data),
+  // creer: (data: { agence: number; produit: number; date: string }) =>
+  //   api.post('/archives/', data),
+  creer: (data: { agence: number; produit: number; date: string; banque_visa?: string }) =>
+  api.post('/archives/', data),
+
+  comparer: (params: { agence_id: number; produit_id: number; date1: string; date2: string; banque_visa?: string }) =>
+  api.get('/archives/comparer/', { params }),
 
   exportZip: (params: { date_debut: string; date_fin: string }) =>
     api.get('/archives/export-zip/', { params, responseType: 'blob' }),
 
   // NOUVEAU : Laboratoire — comparaison de deux dates
-  comparer: (params: { agence_id: number; produit_id: number; date1: string; date2: string }) =>
-    api.get('/archives/comparer/', { params }),
+  // comparer: (params: { agence_id: number; produit_id: number; date1: string; date2: string }) =>
+  //   api.get('/archives/comparer/', { params }),
 
   // NOUVEAU : remplacement d'un document (arrêté matin/soir) suite à comparaison
   remplacerDocument: (archiveId: number, docId: number, data: FormData) =>

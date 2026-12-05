@@ -304,7 +304,7 @@ export default function Sidebar() {
       <AppBar position="fixed" sx={{ display: { xs: 'flex', md: 'none' }, background: 'linear-gradient(90deg, #06241b, #0d1b2a)', boxShadow: '0 2px 8px rgba(0,0,0,0.3)', zIndex: theme.zIndex.drawer + 1 }}>
         <Toolbar sx={{ justifyContent: 'space-between' }}>
           <IconButton edge="start" color="inherit" onClick={() => setOpen(true)}><MenuOutlined /></IconButton>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>PRESF ARCHIVIS</Typography>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>KENAYA ARCHIVIS</Typography>
           <IconButton color="inherit" onClick={handleLogout}><LogoutOutlined /></IconButton>
         </Toolbar>
       </AppBar>
